@@ -10,21 +10,45 @@ import Modal from "../components/Modal";
 import Pagination from "../components/Pagination";
 import StatusBadge from "../components/StatusBadge";
 import { formatDate, statusLabel } from "../lib/format";
+import {
+  ALNUM_SPACE_PATTERN,
+  EMPLOYEE_CODE_PATTERN,
+  LETTER_SPACE_PATTERN,
+  NOT_ALNUM,
+  NOT_ALNUM_SPACE,
+  NOT_LETTER_SPACE,
+  NOT_VEHICLE,
+  stripDisallowed,
+  todayIso,
+  VEHICLE_PATTERN,
+} from "../lib/validation";
 
 const SHIFTS: Shift[] = ["morning", "general", "evening", "late_night"];
 const STATUSES: RosterStatus[] = ["requested", "assigned", "completed", "cancelled"];
 const PAGE_SIZE = 10;
 
-const emptyRoster: RosterInput = {
+type RosterFormValues = {
+  employee_name: string;
+  employee_code: string;
+  route_zone: string;
+  shift: Shift | "";
+  shift_start: string;
+  pickup_point: string;
+  travel_date: string;
+  vendor_id: string;
+  vehicle_no: string;
+};
+
+const emptyRoster: RosterFormValues = {
   employee_name: "",
   employee_code: "",
   route_zone: "",
-  shift: "late_night",
-  shift_start: "22:30",
+  shift: "",
+  shift_start: "",
   pickup_point: "",
-  travel_date: new Date().toISOString().slice(0, 10),
-  vendor_id: null,
-  vehicle_no: null,
+  travel_date: "",
+  vendor_id: "",
+  vehicle_no: "",
 };
 
 function RosterForm({
@@ -38,26 +62,68 @@ function RosterForm({
   error: unknown;
   onSubmit: (value: RosterInput) => void;
 }) {
-  const [form, setForm] = useState<RosterInput>(emptyRoster);
-  const set = <K extends keyof RosterInput>(key: K, value: RosterInput[K]) => setForm((f) => ({ ...f, [key]: value }));
+  const [form, setForm] = useState<RosterFormValues>(emptyRoster);
+  const set = <K extends keyof RosterFormValues>(key: K, value: RosterFormValues[K]) =>
+    setForm((f) => ({ ...f, [key]: value }));
+
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
-    onSubmit({ ...form, vendor_id: form.vendor_id || null, vehicle_no: form.vehicle_no || null });
+    onSubmit({
+      employee_name: form.employee_name.trim(),
+      employee_code: form.employee_code,
+      route_zone: form.route_zone.trim(),
+      shift: form.shift as Shift,
+      shift_start: form.shift_start,
+      pickup_point: form.pickup_point.trim(),
+      travel_date: form.travel_date,
+      vendor_id: form.vendor_id || null,
+      vehicle_no: form.vehicle_no || null,
+    });
   };
 
   return (
     <form onSubmit={handleSubmit} className="grid gap-4 md:grid-cols-2">
-      <Field label="Employee name">
-        <input className="input" minLength={2} required value={form.employee_name} onChange={(e) => set("employee_name", e.target.value)} />
+      <Field label="Employee name *">
+        <input
+          className="input"
+          required
+          minLength={2}
+          maxLength={80}
+          pattern={LETTER_SPACE_PATTERN}
+          title="Letters and single spaces only. No digits or symbols."
+          value={form.employee_name}
+          onChange={(e) => set("employee_name", stripDisallowed(e.target.value, NOT_LETTER_SPACE))}
+        />
       </Field>
-      <Field label="Employee code">
-        <input className="input" minLength={2} required value={form.employee_code} onChange={(e) => set("employee_code", e.target.value)} />
+      <Field label="Employee code *">
+        <input
+          className="input"
+          required
+          minLength={2}
+          maxLength={20}
+          pattern={EMPLOYEE_CODE_PATTERN}
+          title="2 to 20 letters or digits. No spaces or symbols."
+          value={form.employee_code}
+          onChange={(e) => set("employee_code", stripDisallowed(e.target.value, NOT_ALNUM))}
+        />
       </Field>
-      <Field label="Route zone">
-        <input className="input" minLength={2} required value={form.route_zone} onChange={(e) => set("route_zone", e.target.value)} />
+      <Field label="Route zone *">
+        <input
+          className="input"
+          required
+          minLength={2}
+          maxLength={60}
+          pattern={LETTER_SPACE_PATTERN}
+          title="Letters and single spaces only."
+          value={form.route_zone}
+          onChange={(e) => set("route_zone", stripDisallowed(e.target.value, NOT_LETTER_SPACE))}
+        />
       </Field>
-      <Field label="Shift">
-        <select className="input" value={form.shift} onChange={(e) => set("shift", e.target.value as Shift)}>
+      <Field label="Shift *">
+        <select className="input" required value={form.shift} onChange={(e) => set("shift", e.target.value as Shift)}>
+          <option value="" disabled>
+            Select a shift
+          </option>
           {SHIFTS.map((s) => (
             <option key={s} value={s}>
               {statusLabel(s)}
@@ -65,19 +131,36 @@ function RosterForm({
           ))}
         </select>
       </Field>
-      <Field label="Shift start">
+      <Field label="Shift start *">
         <input type="time" className="input" required value={form.shift_start} onChange={(e) => set("shift_start", e.target.value)} />
       </Field>
-      <Field label="Travel date">
-        <input type="date" className="input" required value={form.travel_date} onChange={(e) => set("travel_date", e.target.value)} />
+      <Field label="Travel date *">
+        <input
+          type="date"
+          className="input"
+          required
+          min={todayIso()}
+          title={`Pick ${todayIso()} or a later date`}
+          value={form.travel_date}
+          onChange={(e) => set("travel_date", e.target.value)}
+        />
       </Field>
       <div className="md:col-span-2">
-        <Field label="Pickup point">
-          <input className="input" minLength={3} required value={form.pickup_point} onChange={(e) => set("pickup_point", e.target.value)} />
+        <Field label="Pickup point *">
+          <input
+            className="input"
+            required
+            minLength={3}
+            maxLength={150}
+            pattern={ALNUM_SPACE_PATTERN}
+            title="Letters, digits and single spaces only. No symbols."
+            value={form.pickup_point}
+            onChange={(e) => set("pickup_point", stripDisallowed(e.target.value, NOT_ALNUM_SPACE))}
+          />
         </Field>
       </div>
-      <Field label="Preferred cab vendor (optional)">
-        <select className="input" value={form.vendor_id ?? ""} onChange={(e) => set("vendor_id", e.target.value || null)}>
+      <Field label="Cab vendor (optional)">
+        <select className="input" value={form.vendor_id} onChange={(e) => set("vendor_id", e.target.value)}>
           <option value="">Not yet assigned</option>
           {cabVendors.map((v) => (
             <option key={v.id} value={v.id}>
@@ -87,12 +170,20 @@ function RosterForm({
         </select>
       </Field>
       <Field label="Vehicle number (optional)">
-        <input className="input" maxLength={20} value={form.vehicle_no ?? ""} onChange={(e) => set("vehicle_no", e.target.value)} />
+        <input
+          className="input"
+          maxLength={20}
+          pattern={VEHICLE_PATTERN}
+          title="Letters, digits and hyphens only, e.g. KA-01-AB-1234"
+          value={form.vehicle_no}
+          onChange={(e) => set("vehicle_no", stripDisallowed(e.target.value, NOT_VEHICLE))}
+        />
       </Field>
       <div className="md:col-span-2">
         <ErrorBanner error={error} />
       </div>
-      <div className="flex justify-end md:col-span-2">
+      <div className="flex items-center justify-between md:col-span-2">
+        <span className="text-xs text-slate-500">Fields marked * are required.</span>
         <button type="submit" className="btn-primary" disabled={submitting}>
           {submitting ? "Submitting..." : "Submit request"}
         </button>

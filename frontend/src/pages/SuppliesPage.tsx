@@ -10,19 +10,30 @@ import Modal from "../components/Modal";
 import Pagination from "../components/Pagination";
 import StatusBadge from "../components/StatusBadge";
 import { formatINR, statusLabel } from "../lib/format";
+import { ALNUM_SPACE_PATTERN, NOT_ALNUM_SPACE, NOT_LETTER, stripDisallowed, UNIT_PATTERN } from "../lib/validation";
 
 const CATEGORIES: ItemCategory[] = ["coffee", "tea", "snacks", "water", "tissues", "cleaning", "other"];
 const PAGE_SIZE = 10;
 
-const emptyItem = (vendorId = ""): SupplyItemInput => ({
+type ItemFormValues = {
+  name: string;
+  category: ItemCategory | "";
+  unit: string;
+  vendor_id: string;
+  current_stock: string;
+  min_threshold: string;
+  unit_cost_inr: string;
+};
+
+const emptyItem: ItemFormValues = {
   name: "",
-  category: "coffee",
-  unit: "pack",
-  current_stock: 0,
-  min_threshold: 0,
-  unit_cost_inr: 0,
-  vendor_id: vendorId,
-});
+  category: "",
+  unit: "",
+  vendor_id: "",
+  current_stock: "",
+  min_threshold: "",
+  unit_cost_inr: "",
+};
 
 function ItemForm({
   initial,
@@ -31,26 +42,48 @@ function ItemForm({
   error,
   onSubmit,
 }: {
-  initial: SupplyItemInput;
+  initial: ItemFormValues;
   vendorOptions: { id: string; name: string }[];
   submitting: boolean;
   error: unknown;
   onSubmit: (value: SupplyItemInput) => void;
 }) {
-  const [form, setForm] = useState<SupplyItemInput>(initial);
-  const set = <K extends keyof SupplyItemInput>(key: K, value: SupplyItemInput[K]) => setForm((f) => ({ ...f, [key]: value }));
+  const [form, setForm] = useState<ItemFormValues>(initial);
+  const set = <K extends keyof ItemFormValues>(key: K, value: ItemFormValues[K]) => setForm((f) => ({ ...f, [key]: value }));
+
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
-    onSubmit(form);
+    onSubmit({
+      name: form.name.trim(),
+      category: form.category as ItemCategory,
+      unit: form.unit,
+      vendor_id: form.vendor_id,
+      current_stock: Number(form.current_stock),
+      min_threshold: Number(form.min_threshold),
+      unit_cost_inr: Number(form.unit_cost_inr),
+    });
   };
 
   return (
     <form onSubmit={handleSubmit} className="grid gap-4 md:grid-cols-2">
-      <Field label="Item name">
-        <input className="input" minLength={2} required value={form.name} onChange={(e) => set("name", e.target.value)} />
+      <Field label="Item name *">
+        <input
+          className="input"
+          required
+          minLength={2}
+          maxLength={120}
+          pattern={ALNUM_SPACE_PATTERN}
+          title="Letters, digits and single spaces only. No symbols."
+          placeholder="e.g. Hand Wash Refill 1L"
+          value={form.name}
+          onChange={(e) => set("name", stripDisallowed(e.target.value, NOT_ALNUM_SPACE))}
+        />
       </Field>
-      <Field label="Category">
-        <select className="input" value={form.category} onChange={(e) => set("category", e.target.value as ItemCategory)}>
+      <Field label="Category *">
+        <select className="input" required value={form.category} onChange={(e) => set("category", e.target.value as ItemCategory)}>
+          <option value="" disabled>
+            Select a category
+          </option>
           {CATEGORIES.map((c) => (
             <option key={c} value={c}>
               {statusLabel(c)}
@@ -58,12 +91,23 @@ function ItemForm({
           ))}
         </select>
       </Field>
-      <Field label="Unit">
-        <input className="input" required value={form.unit} onChange={(e) => set("unit", e.target.value)} />
+      <Field label="Unit *">
+        <input
+          className="input"
+          required
+          maxLength={20}
+          pattern={UNIT_PATTERN}
+          title="Letters only, e.g. pack, can, box, bottle"
+          placeholder="e.g. pack"
+          value={form.unit}
+          onChange={(e) => set("unit", stripDisallowed(e.target.value, NOT_LETTER))}
+        />
       </Field>
-      <Field label="Assigned vendor">
+      <Field label="Assigned vendor *">
         <select className="input" required value={form.vendor_id} onChange={(e) => set("vendor_id", e.target.value)}>
-          <option value="">Select vendor</option>
+          <option value="" disabled>
+            Select a vendor
+          </option>
           {vendorOptions.map((v) => (
             <option key={v.id} value={v.id}>
               {v.name}
@@ -71,20 +115,21 @@ function ItemForm({
           ))}
         </select>
       </Field>
-      <Field label="Current stock">
-        <input type="number" min={0} className="input" required value={form.current_stock} onChange={(e) => set("current_stock", Number(e.target.value))} />
+      <Field label="Current stock *">
+        <input type="number" min={0} step={1} className="input" required value={form.current_stock} onChange={(e) => set("current_stock", e.target.value)} />
       </Field>
-      <Field label="Reorder threshold">
-        <input type="number" min={0} className="input" required value={form.min_threshold} onChange={(e) => set("min_threshold", Number(e.target.value))} />
+      <Field label="Reorder threshold *">
+        <input type="number" min={0} step={1} className="input" required value={form.min_threshold} onChange={(e) => set("min_threshold", e.target.value)} />
       </Field>
-      <Field label="Unit cost (INR)">
-        <input type="number" min={0.01} step="0.01" className="input" required value={form.unit_cost_inr} onChange={(e) => set("unit_cost_inr", Number(e.target.value))} />
+      <Field label="Unit cost (INR) *">
+        <input type="number" min={0.01} step="0.01" className="input" required value={form.unit_cost_inr} onChange={(e) => set("unit_cost_inr", e.target.value)} />
       </Field>
       <div className="md:col-span-2">
         <ErrorBanner error={error} />
       </div>
-      <div className="flex justify-end md:col-span-2">
-        <button type="submit" className="btn-primary" disabled={submitting || !form.vendor_id}>
+      <div className="flex items-center justify-between md:col-span-2">
+        <span className="text-xs text-slate-500">Fields marked * are required.</span>
+        <button type="submit" className="btn-primary" disabled={submitting}>
           {submitting ? "Saving..." : "Save item"}
         </button>
       </div>
@@ -160,17 +205,17 @@ export default function SuppliesPage() {
 
   const vendorOptions = vendors.data?.items.map((v) => ({ id: v.id, name: v.name })) ?? [];
   const modalOpen = creating || editing !== null;
-  const initial: SupplyItemInput = editing
+  const initial: ItemFormValues = editing
     ? {
         name: editing.name,
         category: editing.category,
         unit: editing.unit,
-        current_stock: editing.current_stock,
-        min_threshold: editing.min_threshold,
-        unit_cost_inr: editing.unit_cost_inr,
         vendor_id: editing.vendor_id,
+        current_stock: String(editing.current_stock),
+        min_threshold: String(editing.min_threshold),
+        unit_cost_inr: String(editing.unit_cost_inr),
       }
-    : emptyItem(vendorOptions[0]?.id ?? "");
+    : emptyItem;
 
   return (
     <div className="space-y-6">

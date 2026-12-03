@@ -11,24 +11,29 @@ import Modal from "../components/Modal";
 import Pagination from "../components/Pagination";
 import StatusBadge from "../components/StatusBadge";
 import { formatDate, formatINR, statusLabel } from "../lib/format";
+import { INVOICE_NUMBER_PATTERN, NOT_INVOICE_NUMBER, stripDisallowed } from "../lib/validation";
 
 const PAYMENT_STATUSES: PaymentStatus[] = ["pending", "approved", "paid"];
 const PAGE_SIZE = 10;
 
-const emptyInvoice = (vendorId: string): InvoiceInput => {
-  const now = new Date();
-  const start = new Date(now.getFullYear(), now.getMonth(), 1);
-  const end = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-  const due = new Date(end.getTime() + 15 * 86400000);
-  return {
-    invoice_number: "",
-    vendor_id: vendorId,
-    billing_period_start: start.toISOString().slice(0, 10),
-    billing_period_end: end.toISOString().slice(0, 10),
-    amount_inr: 0,
-    due_date: due.toISOString().slice(0, 10),
-    notes: null,
-  };
+type InvoiceFormValues = {
+  invoice_number: string;
+  vendor_id: string;
+  billing_period_start: string;
+  billing_period_end: string;
+  amount_inr: string;
+  due_date: string;
+  notes: string;
+};
+
+const emptyInvoice: InvoiceFormValues = {
+  invoice_number: "",
+  vendor_id: "",
+  billing_period_start: "",
+  billing_period_end: "",
+  amount_inr: "",
+  due_date: "",
+  notes: "",
 };
 
 function InvoiceForm({
@@ -42,21 +47,41 @@ function InvoiceForm({
   error: unknown;
   onSubmit: (value: InvoiceInput) => void;
 }) {
-  const [form, setForm] = useState<InvoiceInput>(emptyInvoice(vendorOptions[0]?.id ?? ""));
-  const set = <K extends keyof InvoiceInput>(key: K, value: InvoiceInput[K]) => setForm((f) => ({ ...f, [key]: value }));
+  const [form, setForm] = useState<InvoiceFormValues>(emptyInvoice);
+  const set = <K extends keyof InvoiceFormValues>(key: K, value: InvoiceFormValues[K]) => setForm((f) => ({ ...f, [key]: value }));
+
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
-    onSubmit({ ...form, notes: form.notes || null });
+    onSubmit({
+      invoice_number: form.invoice_number,
+      vendor_id: form.vendor_id,
+      billing_period_start: form.billing_period_start,
+      billing_period_end: form.billing_period_end,
+      amount_inr: Number(form.amount_inr),
+      due_date: form.due_date,
+      notes: form.notes.trim() || null,
+    });
   };
 
   return (
     <form onSubmit={handleSubmit} className="grid gap-4 md:grid-cols-2">
-      <Field label="Invoice number">
-        <input className="input" required pattern="[A-Za-z0-9][A-Za-z0-9/_-]{2,39}" value={form.invoice_number} onChange={(e) => set("invoice_number", e.target.value)} />
+      <Field label="Invoice number *">
+        <input
+          className="input"
+          required
+          maxLength={40}
+          pattern={INVOICE_NUMBER_PATTERN}
+          title="3 to 40 characters: letters, digits, and / _ - only. Must start with a letter or digit."
+          placeholder="e.g. INV-202612-01"
+          value={form.invoice_number}
+          onChange={(e) => set("invoice_number", stripDisallowed(e.target.value, NOT_INVOICE_NUMBER))}
+        />
       </Field>
-      <Field label="Vendor">
+      <Field label="Vendor *">
         <select className="input" required value={form.vendor_id} onChange={(e) => set("vendor_id", e.target.value)}>
-          <option value="">Select vendor</option>
+          <option value="" disabled>
+            Select a vendor
+          </option>
           {vendorOptions.map((v) => (
             <option key={v.id} value={v.id}>
               {v.name}
@@ -64,28 +89,36 @@ function InvoiceForm({
           ))}
         </select>
       </Field>
-      <Field label="Billing period start">
+      <Field label="Billing period start *">
         <input type="date" className="input" required value={form.billing_period_start} onChange={(e) => set("billing_period_start", e.target.value)} />
       </Field>
-      <Field label="Billing period end">
-        <input type="date" className="input" required value={form.billing_period_end} onChange={(e) => set("billing_period_end", e.target.value)} />
+      <Field label="Billing period end *">
+        <input
+          type="date"
+          className="input"
+          required
+          min={form.billing_period_start || undefined}
+          value={form.billing_period_end}
+          onChange={(e) => set("billing_period_end", e.target.value)}
+        />
       </Field>
-      <Field label="Amount (INR)">
-        <input type="number" min={0.01} step="0.01" className="input" required value={form.amount_inr} onChange={(e) => set("amount_inr", Number(e.target.value))} />
+      <Field label="Amount (INR) *">
+        <input type="number" min={0.01} step="0.01" className="input" required value={form.amount_inr} onChange={(e) => set("amount_inr", e.target.value)} />
       </Field>
-      <Field label="Due date">
+      <Field label="Due date *">
         <input type="date" className="input" required value={form.due_date} onChange={(e) => set("due_date", e.target.value)} />
       </Field>
       <div className="md:col-span-2">
         <Field label="Notes (optional)">
-          <input className="input" maxLength={500} value={form.notes ?? ""} onChange={(e) => set("notes", e.target.value)} />
+          <input className="input" maxLength={500} value={form.notes} onChange={(e) => set("notes", e.target.value)} />
         </Field>
       </div>
       <div className="md:col-span-2">
         <ErrorBanner error={error} />
       </div>
-      <div className="flex justify-end md:col-span-2">
-        <button type="submit" className="btn-primary" disabled={submitting || !form.vendor_id}>
+      <div className="flex items-center justify-between md:col-span-2">
+        <span className="text-xs text-slate-500">Fields marked * are required.</span>
+        <button type="submit" className="btn-primary" disabled={submitting}>
           {submitting ? "Logging..." : "Log invoice"}
         </button>
       </div>

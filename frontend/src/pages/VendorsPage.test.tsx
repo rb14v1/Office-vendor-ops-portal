@@ -6,7 +6,8 @@ import { describe, expect, it, vi } from "vitest";
 import type { AuthState } from "../auth/AuthContext";
 import { AuthContext } from "../auth/AuthContext";
 import type { User } from "../api/types";
-import VendorsPage, { PERSON_NAME_PATTERN, PHONE_PATTERN, VENDOR_NAME_PATTERN } from "./VendorsPage";
+import VendorsPage from "./VendorsPage";
+import { ALNUM_SPACE_PATTERN as VENDOR_NAME_PATTERN, LETTER_SPACE_PATTERN as PERSON_NAME_PATTERN, PHONE_PATTERN } from "../lib/validation";
 
 vi.mock("../api/endpoints", () => ({
   vendorApi: {

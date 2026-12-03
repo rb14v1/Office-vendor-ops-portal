@@ -16,9 +16,13 @@ const CATEGORIES: VendorCategory[] = ["catering", "pantry", "cab_transport", "ho
 const SLA_STATUSES: SlaStatus[] = ["active", "expiring_soon", "paused"];
 const PAGE_SIZE = 10;
 
-export const VENDOR_NAME_PATTERN = "[A-Za-z0-9]+( [A-Za-z0-9]+)*";
-export const PERSON_NAME_PATTERN = "[A-Za-z]+( [A-Za-z]+)*";
-export const PHONE_PATTERN = "[0-9]{10}";
+import {
+  ALNUM_SPACE_PATTERN as VENDOR_NAME_PATTERN,
+  LETTER_SPACE_PATTERN as PERSON_NAME_PATTERN,
+  PHONE_PATTERN,
+  stripDisallowed,
+  todayIso,
+} from "../lib/validation";
 
 type VendorFormValues = Omit<VendorInput, "rating" | "category" | "sla_status"> & {
   category: VendorCategory | "";
@@ -37,9 +41,6 @@ const emptyVendor: VendorFormValues = {
   rating: "",
 };
 
-const todayIso = () => new Date().toISOString().slice(0, 10);
-
-export const stripDisallowed = (value: string, disallowed: RegExp) => value.replace(disallowed, "").replace(/ {2,}/g, " ");
 
 function VendorForm({
   initial,

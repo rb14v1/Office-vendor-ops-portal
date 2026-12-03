@@ -138,6 +138,9 @@ Run after a fresh seed.
 - Vendor names accept ASCII letters, digits and single spaces. Symbols such as `&`, `.`, `-` and `@` are rejected, so write "Snacks and Beverages" rather than "Snacks & Beverages".
 - Vendor forms require name, category, SLA status, renewal date, contact name, phone and email. Rating is optional; a vendor without one shows "-".
 - The contact name and vendor name fields drop disallowed characters as you type. Repeated spaces collapse to one.
+- Supply items: name (letters, digits, spaces), unit (letters only), and all of category, vendor, stock, reorder threshold and unit cost are required.
+- Cab rosters: required are employee name (letters), employee code (letters and digits), route zone (letters), shift, shift start, travel date (today or later), and pickup point (letters, digits, spaces). Cab vendor and vehicle number are optional. Vehicle numbers allow letters, digits and hyphens.
+- Vendor invoices: required are invoice number, vendor, billing period start and end, amount, and due date. Notes are optional. Invoice numbers allow letters, digits and `/ _ -`.
 - Phone numbers are exactly 10 digits, with no spaces, hyphens or `+91`.
 - Contract renewal dates must be today or later (UTC). Editing a vendor whose renewal date has already passed is allowed, as long as the date itself is not changed to another past date.
 - Emails for registration, login and vendor contacts must end in `.in`, `.com` or `.org` (case-insensitive). `.co.in` passes because it ends in `.in`.
