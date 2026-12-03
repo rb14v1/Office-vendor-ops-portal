@@ -1,0 +1,49 @@
+name: office-vendor-ops
+
+services:
+  mongo:
+    image: mongo:7
+    container_name: ovo-mongo
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+
+  backend:
+    build:
+      context: .
+      dockerfile: infra/backend.Dockerfile
+    container_name: ovo-backend
+    env_file: .env
+    environment:
+      MONGO_URL: mongodb://mongo:27017
+    ports:
+      - "8000:8000"
+    depends_on:
+      - mongo
+    restart: on-failure
+
+  seed:
+    build:
+      context: .
+      dockerfile: infra/backend.Dockerfile
+    env_file: .env
+    environment:
+      MONGO_URL: mongodb://mongo:27017
+    command: ["python", "seed.py"]
+    depends_on:
+      - mongo
+    profiles: ["seed"]
+
+  frontend:
+    build:
+      context: .
+      dockerfile: infra/frontend.Dockerfile
+    container_name: ovo-frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
+
+volumes:
+  mongo_data:
